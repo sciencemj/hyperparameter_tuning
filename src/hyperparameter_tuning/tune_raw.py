@@ -2,7 +2,7 @@ import hydra
 import mlflow
 import optuna
 import torch
-from omegaconf import DictConfig
+from omegaconf import DictConfig, OmegaConf
 
 from .data import get_dataloaders
 from .engine import evaluate, train_one_epoch
@@ -10,7 +10,7 @@ from .model import CNN
 
 
 def setup_mlflow(uri, experiment) -> None:
-    """Point MLflow at the tracking server and turn on autologging."""
+    """Point MLflow at the tracking server. No autolog - we log explicitly."""
     mlflow.set_tracking_uri(uri)
     mlflow.set_experiment(experiment)
 
@@ -32,7 +32,11 @@ def main(cfg: DictConfig) -> None:
         n_warmup_steps=cfg.optuna.n_warmup_steps,
     )
     study = optuna.create_study(
-        direction="maximize", pruner=pruner, study_name=cfg.optuna.study_name
+        direction="maximize",
+        pruner=pruner,
+        study_name=cfg.optuna.study_name,
+        storage=cfg.optuna.storage,
+        load_if_exists=True,
     )
 
     with mlflow.start_run(run_name=f"study: {cfg.optuna.study_name}"):
@@ -52,7 +56,10 @@ def build_objective(cfg, device):
         lr = trial.suggest_float("lr", 1e-4, 1e-1, log=True)
         batch_size = trial.suggest_categorical("batch_size", [64, 128, 256])
 
-        train_loader, val_loader, _ = get_dataloaders(cfg=cfg)
+        # trial 이 뽑은 batch_size 로 덮어쓴 사본을 만든다. cfg 원본은 건드리지 않는다.
+        trial_cfg = OmegaConf.merge(cfg, {"data": {"batch_size": batch_size}})
+        train_loader, val_loader, _ = get_dataloaders(cfg=trial_cfg)
+
         model = CNN(
             channels=channels,
             num_blocks=num_blocks,
@@ -63,10 +70,12 @@ def build_objective(cfg, device):
         ).to(device)
         optimizer = torch.optim.Adam(params=model.parameters(), lr=lr)
 
+        pruned = False
         with mlflow.start_run(nested=True, run_name=f"trial-{trial.number}"):
             params = {
                 "channels": channels,
                 "num_blocks": num_blocks,
+                "kernel_size": cfg.model.kernel_size,
                 "dropout": dropout,
                 "use_residual": use_residual,
                 "lr": lr,
@@ -76,19 +85,27 @@ def build_objective(cfg, device):
             mlflow.log_params(params=params)
 
             for epoch in range(cfg.train.epochs):
-                train_one_epoch(
+                train_loss = train_one_epoch(
                     model=model, loader=train_loader, optimizer=optimizer, device=device
                 )
                 val_acc = evaluate(model=model, loader=val_loader, device=device)
+                mlflow.log_metric("train_loss", train_loss, step=epoch)
                 mlflow.log_metric("val_acc", val_acc, step=epoch)
 
                 trial.report(val_acc, epoch)
                 if trial.should_prune():
-                    mlflow.set_tag("status", "prune")
-                    raise optuna.TrialPruned()
+                    mlflow.set_tag("status", "pruned")
+                    pruned = True
+                    break
 
-            mlflow.set_tag("status", "complete")
-            return val_acc
+            if not pruned:
+                mlflow.set_tag("status", "complete")
+
+        # with 를 정상 종료시킨 뒤에 던진다. 안에서 던지면 run 이 FAILED 로 남는다.
+        if pruned:
+            raise optuna.TrialPruned()
+
+        return val_acc
 
     return objective
 
