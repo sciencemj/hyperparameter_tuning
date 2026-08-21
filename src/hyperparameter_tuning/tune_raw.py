@@ -34,12 +34,12 @@ def main(cfg: DictConfig) -> None:
     study = optuna.create_study(
         direction="maximize",
         pruner=pruner,
-        study_name=cfg.optuna.study_name,
+        study_name=cfg.optuna.study_raw,
         storage=cfg.optuna.storage,
         load_if_exists=True,
     )
 
-    with mlflow.start_run(run_name=f"study: {cfg.optuna.study_name}"):
+    with mlflow.start_run(run_name=f"study: {cfg.optuna.study_raw}"):
         study.optimize(build_objective(cfg, device), n_trials=cfg.optuna.n_trials)
         mlflow.log_params(study.best_params)
         mlflow.log_metric("best_val_acc", study.best_value)

@@ -23,7 +23,9 @@ train:
 
 optuna:
   n_trials: 20
-  study_name: mnist-cnn
+  study_base: mnist-cnn
+  study_raw: ${optuna.study_base}-raw
+  study_lightning: ${optuna.study_base}-lightning
   storage: sqlite:///optuna.db
   n_startup_trials: 5
   n_warmup_steps: 1

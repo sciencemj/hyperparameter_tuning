@@ -18,16 +18,20 @@ class LitCNN(pl.LightningModule):
         self.net = net
         self.lr = lr
 
+    def forward(self, x):
+        return self.net(x)
+
     def training_step(self, batch, batch_idx):
         x, y = batch
         y_hat = self(x)
         loss = F.cross_entropy(y_hat, y)
         self.log("train_loss", loss)
+        return loss  # 반환하지 않으면 Lightning 이 backward/step 을 건너뛴다
 
     def validation_step(self, batch, batch_idx):
         x, y = batch
         y_hat = self(x)
-        val_acc = y_hat.argmax(dim=1).eq(y).sum().item()
+        val_acc = y_hat.argmax(dim=1).eq(y).float().mean()  # 개수가 아니라 비율
         self.log("val_acc", val_acc)
 
     def configure_optimizers(self):
@@ -52,12 +56,12 @@ def main(cfg: DictConfig) -> None:
     study = optuna.create_study(
         direction="maximize",
         pruner=pruner,
-        study_name=cfg.optuna.study_name,
+        study_name=cfg.optuna.study_lightning,
         storage=cfg.optuna.storage,
         load_if_exists=True,
     )
 
-    with mlflow.start_run(run_name=f"study: {cfg.optuna.study_name}"):
+    with mlflow.start_run(run_name=f"study: {cfg.optuna.study_lightning}"):
         study.optimize(build_objective(cfg), n_trials=cfg.optuna.n_trials)
         mlflow.log_params(study.best_params)
         mlflow.log_metric("best_val_acc", study.best_value)
@@ -103,3 +107,7 @@ def build_objective(cfg):
         return trainer.callback_metrics["val_acc"].item()
 
     return objectives
+
+
+if __name__ == "__main__":
+    main()
