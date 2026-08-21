@@ -61,15 +61,17 @@ def main(cfg: DictConfig) -> None:
         load_if_exists=True,
     )
 
-    with mlflow.start_run(run_name=f"study: {cfg.optuna.study_lightning}"):
-        study.optimize(build_objective(cfg), n_trials=cfg.optuna.n_trials)
+    with mlflow.start_run(run_name=f"study: {cfg.optuna.study_lightning}") as parent:
+        study.optimize(
+            build_objective(cfg, parent.info.run_id), n_trials=cfg.optuna.n_trials
+        )
         mlflow.log_params(study.best_params)
         mlflow.log_metric("best_val_acc", study.best_value)
 
     print(study.best_params, study.best_value)
 
 
-def build_objective(cfg):
+def build_objective(cfg, parent_run_id):
     def objectives(trial: optuna.Trial):
         channels = trial.suggest_categorical("channels", [16, 32, 64])
         num_blocks = trial.suggest_int("num_blocks", 2, 3)
@@ -86,6 +88,9 @@ def build_objective(cfg):
             experiment_name=cfg.mlflow.experiment,
             tracking_uri=cfg.mlflow.tracking_uri,
             run_name=f"trial-{trial.number}",
+            # MLFlowLogger 는 MlflowClient 로 run 을 직접 만들어서 fluent API 의
+            # active run 을 못 본다. 부모 태그를 손으로 붙여야 nested 가 된다.
+            tags={"mlflow.parentRunId": parent_run_id},
         )
         trainer = pl.Trainer(
             max_epochs=cfg.train.epochs,
@@ -93,6 +98,7 @@ def build_objective(cfg):
             callbacks=[PyTorchLightningPruningCallback(trial, "val_acc")],
             enable_checkpointing=False,
             log_every_n_steps=20,
+            enable_progress_bar=False,
         )
         model = CNN(
             channels=channels,
