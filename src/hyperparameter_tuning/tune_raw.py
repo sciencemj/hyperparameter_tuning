@@ -9,9 +9,9 @@ from .engine import evaluate, train_one_epoch
 from .model import CNN
 
 
-def setup_mlflow(url, experiment) -> None:
+def setup_mlflow(uri, experiment) -> None:
     """Point MLflow at the tracking server and turn on autologging."""
-    mlflow.set_tracking_uri(url)
+    mlflow.set_tracking_uri(uri)
     mlflow.set_experiment(experiment)
 
 
@@ -25,7 +25,7 @@ def main(cfg: DictConfig) -> None:
         if torch.backends.mps.is_available()
         else "cpu"
     )
-    setup_mlflow(cfg.mlflow.tracking_url, cfg.mlflow.experiment)
+    setup_mlflow(cfg.mlflow.tracking_uri, cfg.mlflow.experiment)
 
     pruner = optuna.pruners.MedianPruner(
         n_startup_trials=cfg.optuna.n_startup_trials,
@@ -60,7 +60,7 @@ def build_objective(cfg, device):
             dropout=dropout,
             use_residual=use_residual,
             num_classes=cfg.model.num_classes,
-        )
+        ).to(device)
         optimizer = torch.optim.Adam(params=model.parameters(), lr=lr)
 
         with mlflow.start_run(nested=True, run_name=f"trial-{trial.number}"):
