@@ -1,0 +1,32 @@
+defaults:
+  - _self_
+
+seed: 42
+
+data:
+  root: ./data
+  batch_size: 128
+  num_workers: 2
+  val_fraction: 0.1
+  rows_per_step: 1
+
+model:
+  hidden_size: 128
+  num_layers: 2
+  dropout: 0.2
+  bidirectional: false
+  num_classes: 10
+
+train:
+  epochs: 5
+  lr: 1.0e-3
+
+optuna:
+  n_trials: 20
+  study_name: seq-mnist-lstm
+  n_startup_trial: 5
+  n_warmup_steps: 1
+
+mlfow:
+  tracking_url: http://127.0.0.1:5001
+  experiment: hyperparameter-tuning

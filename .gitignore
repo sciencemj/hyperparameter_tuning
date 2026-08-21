@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# claude
+.claude
+
+# uv / venv
+.venv/
+
+# hydra — 실행마다 생성. 설정 스냅샷이라 유용하지만 커밋 대상은 아님
+outputs/
+multirun/
+
+# 데이터셋 (torchvision이 자동 다운로드)
+data/
+
+# mlflow — 로컬 트래킹 서버 상태
+mlruns/
+mlartifacts/
+mlflow.db
+
+# optuna — study 영속화 스토리지
+*.db-journal
+optuna.db
+
+# 체크포인트 / 산출물
+*.ckpt
+*.pt
+*.pth
+lightning_logs/
+
+# OS
+.DS_Store
