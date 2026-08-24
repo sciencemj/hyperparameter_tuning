@@ -16,10 +16,14 @@ dependencies = [
     "optuna-integration>=4.9.0",
     "torch>=2.13.0",
     "torchvision>=0.28.0",
+    "wandb>=0.28.2",
 ]
 
 [project.scripts]
-hyperparameter-tuning = "hyperparameter_tuning:main"
+hyperparameter-tuning = "hyperparameter_tuning.tune_raw:main"
+tune-lightning = "hyperparameter_tuning.tune_lightning:main"
+tune-wandb = "hyperparameter_tuning.tune_wandb:main"
+tune-sweep = "hyperparameter_tuning.tune_sweep:main"
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]

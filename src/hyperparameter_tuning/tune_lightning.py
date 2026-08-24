@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import hydra
 import lightning.pytorch as pl
 import mlflow
@@ -10,6 +12,10 @@ from optuna_integration.pytorch_lightning import PyTorchLightningPruningCallback
 
 from .data import get_dataloaders
 from .model import CNN
+
+# 콘솔 스크립트로 실행하면 hydra 가 상대 config_path 를 모듈 경로로 해석한다.
+# __file__ 기준 절대경로로 주면 `python -m` 과 콘솔 스크립트 양쪽에서 동작한다.
+CONF_DIR = str(Path(__file__).resolve().parents[2] / "conf")
 
 
 class LitCNN(pl.LightningModule):
@@ -44,7 +50,7 @@ def setup_mlflow(uri, experiment) -> None:
     mlflow.set_experiment(experiment)
 
 
-@hydra.main(version_base=None, config_path="../../conf", config_name="config")
+@hydra.main(version_base=None, config_path=CONF_DIR, config_name="config")
 def main(cfg: DictConfig) -> None:
     torch.manual_seed(cfg.seed)
     setup_mlflow(cfg.mlflow.tracking_uri, cfg.mlflow.experiment)

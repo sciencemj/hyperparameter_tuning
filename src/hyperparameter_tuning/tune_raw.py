@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import hydra
 import mlflow
 import optuna
@@ -8,6 +10,10 @@ from .data import get_dataloaders
 from .engine import evaluate, train_one_epoch
 from .model import CNN
 
+# 콘솔 스크립트로 실행하면 hydra 가 상대 config_path 를 모듈 경로로 해석한다.
+# __file__ 기준 절대경로로 주면 `python -m` 과 콘솔 스크립트 양쪽에서 동작한다.
+CONF_DIR = str(Path(__file__).resolve().parents[2] / "conf")
+
 
 def setup_mlflow(uri, experiment) -> None:
     """Point MLflow at the tracking server. No autolog - we log explicitly."""
@@ -15,7 +21,7 @@ def setup_mlflow(uri, experiment) -> None:
     mlflow.set_experiment(experiment)
 
 
-@hydra.main(version_base=None, config_path="../../conf", config_name="config")
+@hydra.main(version_base=None, config_path=CONF_DIR, config_name="config")
 def main(cfg: DictConfig) -> None:
     torch.manual_seed(cfg.seed)
     device = torch.device(
